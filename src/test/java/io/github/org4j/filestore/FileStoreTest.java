@@ -8,7 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import io.github.org4j.error.GeneralException;
+import io.github.org4j.error.exception.GeneralException;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -225,7 +225,7 @@ class FileStoreTest {
     @Test
     void anObjectWithAnUnreadableUploadTimeIsCorruptAndItsStreamClosed() {
       AtomicBoolean closed = new AtomicBoolean();
-      var body =
+      ByteArrayInputStream body =
           new ByteArrayInputStream(PDF) {
             @Override
             public void close() {
