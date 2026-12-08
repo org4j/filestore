@@ -19,8 +19,8 @@ class FileStoreHealthIndicator implements HealthIndicator {
 
   @Override
   public Health health() {
-    var failed = new LinkedHashMap<String, String>();
-    for (var name : properties.buckets().keySet()) {
+    LinkedHashMap<String, String> failed = new LinkedHashMap<String, String>();
+    for (String name : properties.buckets().keySet()) {
       try {
         s3.headBucket(
             head ->
@@ -28,7 +28,7 @@ class FileStoreHealthIndicator implements HealthIndicator {
                     .overrideConfiguration(
                         timeout -> timeout.apiCallTimeout(FileStoreConstants.HEALTH_CALL_TIMEOUT)));
       } catch (AwsServiceException e) {
-        var code = e.awsErrorDetails() == null ? null : e.awsErrorDetails().errorCode();
+        String code = e.awsErrorDetails() == null ? null : e.awsErrorDetails().errorCode();
         failed.put(name, code != null ? code : String.valueOf(e.statusCode()));
       } catch (SdkException e) {
         failed.put(name, e.getClass().getSimpleName());

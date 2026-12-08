@@ -102,13 +102,13 @@ public class FileStore {
   }
 
   void checkBuckets() {
-    for (var name : properties.buckets().keySet()) {
+    for (String name : properties.buckets().keySet()) {
       try {
         s3.headBucket(head -> head.bucket(name));
       } catch (NoSuchBucketException e) {
         throw new IllegalStateException(FileStoreConstants.BUCKET_MISSING.formatted(name), e);
       } catch (S3Exception e) {
-        var message =
+        String message =
             e.statusCode() == 404
                 ? FileStoreConstants.BUCKET_MISSING
                 : FileStoreConstants.BUCKET_UNREADABLE;
@@ -125,7 +125,7 @@ public class FileStore {
    * @param bucket a configured bucket's name
    */
   public StoredFile store(String bucket, MultipartFile file) {
-    var rules = bucket(bucket);
+    Bucket rules = bucket(bucket);
     if (file.isEmpty()) {
       throw new GeneralException(FileStoreExceptionStatus.FILE_STORE_FILE_EMPTY);
     }
@@ -133,8 +133,8 @@ public class FileStore {
       throw new GeneralException(
           FileStoreExceptionStatus.FILE_STORE_FILE_TOO_LARGE, rules.maxSize());
     }
-    var bytes = bytes(file);
-    var type =
+    byte[] bytes = bytes(file);
+    String type =
         FileTypes.detect(bytes)
             .filter(rules.allowedTypes()::contains)
             .orElseThrow(
@@ -142,7 +142,7 @@ public class FileStore {
                     new GeneralException(
                         FileStoreExceptionStatus.FILE_STORE_TYPE_NOT_ALLOWED,
                         String.join(", ", new TreeSet<>(rules.allowedTypes()))));
-    var stored =
+    StoredFile stored =
         new StoredFile(
             UUID.randomUUID(),
             bucket,
@@ -151,7 +151,7 @@ public class FileStore {
             bytes.length,
             sha256(bytes),
             Instant.now());
-    var metadata =
+    Map<String, String> metadata =
         Map.of(
             // Metadata travels as HTTP headers, which must be ASCII: S3 refuses the signature
             // otherwise.
@@ -180,23 +180,22 @@ public class FileStore {
    */
   public StreamingFileContent openStream(String bucket, UUID fileId) {
     bucket(bucket);
-    var object =
-        found(() -> s3.getObject(get -> get.bucket(bucket).key(fileId.toString())), fileId);
-    var stored = described(object, bucket, fileId);
+    T object = found(() -> s3.getObject(get -> get.bucket(bucket).key(fileId.toString())), fileId);
+    StoredFile stored = described(object, bucket, fileId);
     return new StreamingFileContent(
         stored, new VerifyingInputStream(object, stored.sha256(), fileId, bucket));
   }
 
   /** Copies a file to {@code target} without reading it into memory, its checksum checked. */
   public void transferTo(String bucket, UUID fileId, OutputStream target) throws IOException {
-    try (var streaming = openStream(bucket, fileId)) {
+    try (StreamingFileContent streaming = openStream(bucket, fileId)) {
       streaming.transferTo(target);
     }
   }
 
   /** Reads a file whole; for small files, {@link #openStream} for large ones. */
   public FileContent read(String bucket, UUID fileId) {
-    try (var streaming = openStream(bucket, fileId)) {
+    try (StreamingFileContent streaming = openStream(bucket, fileId)) {
       return new FileContent(streaming.file(), streaming.stream().readAllBytes());
     } catch (IOException e) {
       log.warn(FileStoreConstants.LOG_UNAVAILABLE, e.getMessage(), e);
@@ -218,7 +217,7 @@ public class FileStore {
   }
 
   private Bucket bucket(String name) {
-    var bucket = properties.buckets().get(name);
+    Bucket bucket = properties.buckets().get(name);
     if (bucket == null) {
       throw new GeneralException(FileStoreExceptionStatus.FILE_STORE_BUCKET_UNKNOWN, name);
     }
@@ -227,11 +226,11 @@ public class FileStore {
 
   private static StoredFile described(
       ResponseInputStream<GetObjectResponse> object, String bucket, UUID fileId) {
-    var response = object.response();
-    var metadata = response.metadata();
-    var name = metadata.get(FileStoreConstants.FILE_NAME_METADATA);
-    var checksum = metadata.get(FileStoreConstants.SHA256_METADATA);
-    var uploadedAt = metadata.get(FileStoreConstants.UPLOADED_AT_METADATA);
+    GetObjectResponse response = object.response();
+    Map<String, String> metadata = response.metadata();
+    String name = metadata.get(FileStoreConstants.FILE_NAME_METADATA);
+    String checksum = metadata.get(FileStoreConstants.SHA256_METADATA);
+    String uploadedAt = metadata.get(FileStoreConstants.UPLOADED_AT_METADATA);
     if (name == null || checksum == null || uploadedAt == null) {
       throw corrupt(object, bucket, fileId);
     }
@@ -324,7 +323,7 @@ public class FileStore {
 
     @Override
     public int read() throws IOException {
-      var b = super.read();
+      int b = super.read();
       if (b == -1) {
         verify();
       } else {
@@ -335,7 +334,7 @@ public class FileStore {
 
     @Override
     public int read(byte[] b, int off, int len) throws IOException {
-      var count = super.read(b, off, len);
+      int count = super.read(b, off, len);
       if (count == -1) {
         verify();
       } else {
