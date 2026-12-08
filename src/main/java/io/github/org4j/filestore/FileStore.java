@@ -1,6 +1,6 @@
 package io.github.org4j.filestore;
 
-import io.github.org4j.error.GeneralException;
+import io.github.org4j.error.exception.GeneralException;
 import io.github.org4j.filestore.FileStoreProperties.Bucket;
 import java.io.FilterInputStream;
 import java.io.IOException;

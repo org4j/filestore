@@ -3,7 +3,7 @@ package io.github.org4j.filestore;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.github.org4j.error.GeneralException;
+import io.github.org4j.error.exception.GeneralException;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;

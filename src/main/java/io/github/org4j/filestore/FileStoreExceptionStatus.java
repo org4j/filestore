@@ -1,6 +1,6 @@
 package io.github.org4j.filestore;
 
-import io.github.org4j.error.StatusThrowable;
+import io.github.org4j.error.exception.StatusThrowable;
 
 /** The codes of the {@code GeneralException}s {@link FileStore} throws. */
 public enum FileStoreExceptionStatus implements StatusThrowable {
