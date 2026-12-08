@@ -67,7 +67,7 @@ class FileStoreTest {
       FileStore.StoredFile stored =
           files.store("partner-documents", upload("../../Ustav.png", PDF));
 
-      ArgumentCaptor<Consumer> put = ArgumentCaptor.forClass(Consumer.class);
+      ArgumentCaptor<Consumer<PutObjectRequest.Builder>> put = ArgumentCaptor.captor();
       ArgumentCaptor<RequestBody> body = ArgumentCaptor.forClass(RequestBody.class);
       verify(s3).putObject(put.capture(), body.capture());
       PutObjectRequest.Builder request = PutObjectRequest.builder();
@@ -97,7 +97,7 @@ class FileStoreTest {
     void aNameInAnyAlphabetTravelsAsAsciiAndComesBackAsIs() {
       FileStore.StoredFile stored =
           files.store("partner-documents", upload("Устав Oʻzbekiston.pdf", PDF));
-      ArgumentCaptor<Consumer> put = ArgumentCaptor.forClass(Consumer.class);
+      ArgumentCaptor<Consumer<PutObjectRequest.Builder>> put = ArgumentCaptor.captor();
       verify(s3).putObject(put.capture(), any(RequestBody.class));
       PutObjectRequest.Builder request = PutObjectRequest.builder();
       put.getValue().accept(request);

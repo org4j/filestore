@@ -180,7 +180,8 @@ public class FileStore {
    */
   public StreamingFileContent openStream(String bucket, UUID fileId) {
     bucket(bucket);
-    T object = found(() -> s3.getObject(get -> get.bucket(bucket).key(fileId.toString())), fileId);
+    ResponseInputStream<GetObjectResponse> object =
+        found(() -> s3.getObject(get -> get.bucket(bucket).key(fileId.toString())), fileId);
     StoredFile stored = described(object, bucket, fileId);
     return new StreamingFileContent(
         stored, new VerifyingInputStream(object, stored.sha256(), fileId, bucket));
