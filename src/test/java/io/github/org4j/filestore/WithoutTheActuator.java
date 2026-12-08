@@ -4,6 +4,7 @@ import java.lang.reflect.Proxy;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import software.amazon.awssdk.services.s3.S3Client;
 
@@ -28,7 +29,7 @@ public final class WithoutTheActuator {
 
   /** Starts the app and names its {@link FileStore} beans. */
   public static String start() {
-    try (var context =
+    try (ConfigurableApplicationContext context =
         new SpringApplicationBuilder(App.class)
             .web(WebApplicationType.NONE)
             .properties(

@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.boot.health.contributor.Health;
 import org.springframework.boot.health.contributor.HealthIndicator;
 import org.springframework.boot.health.contributor.Status;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -32,6 +33,7 @@ import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
 
 @SpringBootTest(
     classes = FileStoreIT.class,
@@ -70,8 +72,8 @@ class FileStoreIT {
 
   @BeforeAll
   static void buckets() throws Exception {
-    for (var bucket : new String[] {"partner-documents", "sales-point-logos"}) {
-      var created =
+    for (String bucket : new String[] {"partner-documents", "sales-point-logos"}) {
+      org.testcontainers.containers.Container.ExecResult created =
           SEAWEEDFS.execInContainer(
               "sh", "-c", "echo 's3.bucket.create -name " + bucket + "' | weed shell");
       assertThat(created.getExitCode()).as(created.getStderr()).isZero();
@@ -94,17 +96,18 @@ class FileStoreIT {
 
   @Test
   void aFileIsStoredWithItsTypeAndChecksumAndReadBackAsIs() {
-    var pdf =
+    byte[] pdf =
         "%PDF-1.4\n1 0 obj << >> endobj\ntrailer << >>\n%%EOF\n"
             .getBytes(StandardCharsets.US_ASCII);
-    var stored = files.store("partner-documents", file("../../Ustav.png", "image/png", pdf));
+    FileStore.StoredFile stored =
+        files.store("partner-documents", file("../../Ustav.png", "image/png", pdf));
     assertThat(stored.contentType())
         .as("from the bytes, not the name")
         .isEqualTo("application/pdf");
     assertThat(stored.fileName()).isEqualTo("Ustav.png");
     assertThat(stored.sha256()).hasSize(64);
 
-    var read = files.read("partner-documents", stored.id());
+    FileStore.FileContent read = files.read("partner-documents", stored.id());
     assertThat(read.bytes()).isEqualTo(pdf);
     assertThat(read.file()).isEqualTo(stored);
 
@@ -115,8 +118,8 @@ class FileStoreIT {
 
   @Test
   void aNameInAnyAlphabetComesBackAsIs() {
-    var pdf = "%PDF-1.4\ntrailer << >>\n%%EOF\n".getBytes(StandardCharsets.US_ASCII);
-    var stored =
+    byte[] pdf = "%PDF-1.4\ntrailer << >>\n%%EOF\n".getBytes(StandardCharsets.US_ASCII);
+    FileStore.StoredFile stored =
         files.store("partner-documents", file("Устав Oʻzbekiston.pdf", "application/pdf", pdf));
     assertThat(files.read("partner-documents", stored.id()).file().fileName())
         .isEqualTo("Устав Oʻzbekiston.pdf");
@@ -124,19 +127,21 @@ class FileStoreIT {
 
   @Test
   void aFileCanBeStreamedAndTransferredWithoutHeapMaterialization() throws Exception {
-    var pdf =
+    byte[] pdf =
         "%PDF-1.4\n1 0 obj << >> endobj\ntrailer << >>\n%%EOF\n"
             .getBytes(StandardCharsets.US_ASCII);
-    var stored = files.store("partner-documents", file("Document.pdf", "application/pdf", pdf));
+    FileStore.StoredFile stored =
+        files.store("partner-documents", file("Document.pdf", "application/pdf", pdf));
 
-    try (var streaming = files.openStream("partner-documents", stored.id())) {
+    try (FileStore.StreamingFileContent streaming =
+        files.openStream("partner-documents", stored.id())) {
       assertThat(streaming.file().fileName()).isEqualTo("Document.pdf");
       assertThat(streaming.file().contentType()).isEqualTo("application/pdf");
-      var streamedBytes = streaming.stream().readAllBytes();
+      byte[] streamedBytes = streaming.stream().readAllBytes();
       assertThat(streamedBytes).isEqualTo(pdf);
     }
 
-    var out = new ByteArrayOutputStream();
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
     files.transferTo("partner-documents", stored.id(), out);
     assertThat(out.toByteArray()).isEqualTo(pdf);
 
@@ -145,10 +150,10 @@ class FileStoreIT {
 
   @Test
   void eachBucketTakesOnlyItsTypesAndSizes() throws Exception {
-    var svg = "<svg onload=alert(1)/>".getBytes(StandardCharsets.UTF_8);
+    byte[] svg = "<svg onload=alert(1)/>".getBytes(StandardCharsets.UTF_8);
     assertThatThrownBy(() -> files.store("sales-point-logos", file("logo.png", "image/png", svg)))
         .satisfies(e -> hasCode(e, FileStoreExceptionStatus.FILE_STORE_TYPE_NOT_ALLOWED));
-    var big = new byte[1_100_000];
+    byte[] big = new byte[1_100_000];
     assertThatThrownBy(() -> files.store("sales-point-logos", file("logo.png", "image/png", big)))
         .satisfies(e -> hasCode(e, FileStoreExceptionStatus.FILE_STORE_FILE_TOO_LARGE));
     assertThat(files.store("sales-point-logos", file("logo.png", "image/png", png())).contentType())
@@ -178,9 +183,10 @@ class FileStoreIT {
 
   @Test
   void aFileChangedBehindTheStoresBackIsCorrupt() {
-    var pdf = "%PDF-1.4\ntrailer << >>\n%%EOF\n".getBytes(StandardCharsets.US_ASCII);
-    var stored = files.store("partner-documents", file("Ustav.pdf", "application/pdf", pdf));
-    var original =
+    byte[] pdf = "%PDF-1.4\ntrailer << >>\n%%EOF\n".getBytes(StandardCharsets.US_ASCII);
+    FileStore.StoredFile stored =
+        files.store("partner-documents", file("Ustav.pdf", "application/pdf", pdf));
+    HeadObjectResponse original =
         s3.headObject(head -> head.bucket("partner-documents").key(stored.id().toString()));
     s3.putObject(
         put ->
@@ -196,7 +202,7 @@ class FileStoreIT {
   @Test
   void healthIsUpWithOurCredentialsAndDownWithTheStoresErrorCodeWithWrong() {
     assertThat(fileStoreHealthIndicator.health().getStatus()).isEqualTo(Status.UP);
-    try (var wrong =
+    try (S3Client wrong =
         S3Client.builder()
             .endpointOverride(java.net.URI.create(endpoint()))
             .region(Region.US_EAST_1)
@@ -204,7 +210,7 @@ class FileStoreIT {
             .credentialsProvider(
                 StaticCredentialsProvider.create(AwsBasicCredentials.create("demo", "wrong-key")))
             .build()) {
-      var health = new FileStoreHealthIndicator(wrong, properties).health();
+      Health health = new FileStoreHealthIndicator(wrong, properties).health();
       assertThat(health.getStatus()).isEqualTo(Status.DOWN);
       assertThat(health.getDetails()).containsKeys("partner-documents", "sales-point-logos");
       assertThat(health.getDetails().toString()).contains("403").doesNotContain("wrong-key");
@@ -221,7 +227,7 @@ class FileStoreIT {
   }
 
   private static byte[] png() throws Exception {
-    var out = new ByteArrayOutputStream();
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
     ImageIO.write(new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB), "png", out);
     return out.toByteArray();
   }

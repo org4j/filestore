@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.health.contributor.Health;
 import org.springframework.boot.health.contributor.Status;
 import org.springframework.util.unit.DataSize;
 import software.amazon.awssdk.awscore.exception.AwsErrorDetails;
@@ -45,7 +46,7 @@ class FileStoreHealthIndicatorTest {
                 .awsErrorDetails(
                     AwsErrorDetails.builder().errorCode("SignatureDoesNotMatch").build())
                 .build());
-    var health = indicator.health();
+    Health health = indicator.health();
     assertThat(health.getStatus()).isEqualTo(Status.DOWN);
     assertThat(health.getDetails()).containsEntry("partner-documents", "SignatureDoesNotMatch");
   }
@@ -54,7 +55,7 @@ class FileStoreHealthIndicatorTest {
   @SuppressWarnings("unchecked")
   void downWhenTheStoreDoesNotAnswer() {
     when(s3.headBucket(any(Consumer.class))).thenThrow(SdkClientException.create("refused"));
-    var health = indicator.health();
+    Health health = indicator.health();
     assertThat(health.getStatus()).isEqualTo(Status.DOWN);
     assertThat(health.getDetails()).containsEntry("partner-documents", "SdkClientException");
   }

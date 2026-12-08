@@ -64,12 +64,13 @@ class FileStoreTest {
 
     @Test
     void aFileIsKeptUnderANewIdWithWhatItIsAsMetadata() {
-      var stored = files.store("partner-documents", upload("../../Ustav.png", PDF));
+      FileStore.StoredFile stored =
+          files.store("partner-documents", upload("../../Ustav.png", PDF));
 
-      var put = ArgumentCaptor.forClass(Consumer.class);
-      var body = ArgumentCaptor.forClass(RequestBody.class);
+      ArgumentCaptor<Consumer<PutObjectRequest.Builder>> put = ArgumentCaptor.captor();
+      ArgumentCaptor<RequestBody> body = ArgumentCaptor.forClass(RequestBody.class);
       verify(s3).putObject(put.capture(), body.capture());
-      var request = PutObjectRequest.builder();
+      PutObjectRequest.Builder request = PutObjectRequest.builder();
       put.getValue().accept(request);
       assertThat(request.build())
           .satisfies(
@@ -94,12 +95,13 @@ class FileStoreTest {
 
     @Test
     void aNameInAnyAlphabetTravelsAsAsciiAndComesBackAsIs() {
-      var stored = files.store("partner-documents", upload("Устав Oʻzbekiston.pdf", PDF));
-      var put = ArgumentCaptor.forClass(Consumer.class);
+      FileStore.StoredFile stored =
+          files.store("partner-documents", upload("Устав Oʻzbekiston.pdf", PDF));
+      ArgumentCaptor<Consumer<PutObjectRequest.Builder>> put = ArgumentCaptor.captor();
       verify(s3).putObject(put.capture(), any(RequestBody.class));
-      var request = PutObjectRequest.builder();
+      PutObjectRequest.Builder request = PutObjectRequest.builder();
       put.getValue().accept(request);
-      var sent = request.build().metadata().get("file-name");
+      String sent = request.build().metadata().get("file-name");
       assertThat(sent).isNotNull().matches("\\p{ASCII}+");
 
       answer(
@@ -131,7 +133,7 @@ class FileStoreTest {
 
     @Test
     void aTypeTheBucketDoesntTakeIsRefusedListingTheOnesItDoes() {
-      var svg = "<svg onload=alert(1)/>".getBytes(StandardCharsets.UTF_8);
+      byte[] svg = "<svg onload=alert(1)/>".getBytes(StandardCharsets.UTF_8);
       assertThatThrownBy(() -> files.store("partner-documents", upload("logo.png", svg)))
           .isInstanceOfSatisfying(
               GeneralException.class,
@@ -158,8 +160,8 @@ class FileStoreTest {
     @Test
     void aFileIsReadBackWithWhatItIs() {
       answer(PDF, metadata(PDF_SHA256));
-      var id = UUID.randomUUID();
-      var read = files.read("partner-documents", id);
+      UUID id = UUID.randomUUID();
+      FileStore.FileContent read = files.read("partner-documents", id);
       assertThat(read.bytes()).isEqualTo(PDF);
       assertThat(read.file())
           .isEqualTo(
@@ -176,7 +178,8 @@ class FileStoreTest {
     @Test
     void aFileIsStreamedAndItsChecksumCheckedAtTheEnd() throws IOException {
       answer(PDF, metadata(PDF_SHA256));
-      try (var streaming = files.openStream("partner-documents", UUID.randomUUID())) {
+      try (FileStore.StreamingFileContent streaming =
+          files.openStream("partner-documents", UUID.randomUUID())) {
         assertThat(streaming.file().fileName()).isEqualTo("Doc.pdf");
         assertThat(streaming.stream().readAllBytes()).isEqualTo(PDF);
       }
@@ -185,7 +188,7 @@ class FileStoreTest {
     @Test
     void aFileIsTransferredStraightToItsTarget() throws IOException {
       answer(PDF, metadata(PDF_SHA256));
-      var out = new ByteArrayOutputStream();
+      ByteArrayOutputStream out = new ByteArrayOutputStream();
       files.transferTo("partner-documents", UUID.randomUUID(), out);
       assertThat(out.toByteArray()).isEqualTo(PDF);
     }
@@ -203,7 +206,8 @@ class FileStoreTest {
       answer("%PDF-1.4 tampered".getBytes(StandardCharsets.US_ASCII), metadata(PDF_SHA256));
       assertFails(
           () -> {
-            try (var streaming = files.openStream("partner-documents", UUID.randomUUID())) {
+            try (FileStore.StreamingFileContent streaming =
+                files.openStream("partner-documents", UUID.randomUUID())) {
               streaming.stream().readAllBytes();
             }
           },
@@ -220,7 +224,7 @@ class FileStoreTest {
 
     @Test
     void anObjectWithAnUnreadableUploadTimeIsCorruptAndItsStreamClosed() {
-      var closed = new AtomicBoolean();
+      AtomicBoolean closed = new AtomicBoolean();
       var body =
           new ByteArrayInputStream(PDF) {
             @Override
@@ -289,7 +293,7 @@ class FileStoreTest {
 
     @Test
     void aStoreThatDoesntAnswerIsLoggedNotThrown(CapturedOutput output) {
-      var id = UUID.randomUUID();
+      UUID id = UUID.randomUUID();
       when(s3.deleteObject(any(Consumer.class)))
           .thenThrow(SdkClientException.create("connection refused"));
       files.delete("partner-documents", id);

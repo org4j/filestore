@@ -44,21 +44,22 @@ class FileStorePropertiesTest {
 
   @Test
   void anAppWithoutTheActuatorStarts() throws Exception {
-    var urls =
+    URL[] urls =
         Arrays.stream(System.getProperty("java.class.path").split(File.pathSeparator, -1))
             .filter(entry -> !entry.contains("spring-boot-health"))
             .map(FileStorePropertiesTest::url)
             .toArray(URL[]::new);
-    try (var withoutActuator = new URLClassLoader(urls, ClassLoader.getPlatformClassLoader())) {
+    try (URLClassLoader withoutActuator =
+        new URLClassLoader(urls, ClassLoader.getPlatformClassLoader())) {
       assertThat(
               withoutActuator.getResource(
                   HealthIndicator.class.getName().replace('.', '/') + ".class"))
           .isNull();
-      var thread = Thread.currentThread();
-      var original = thread.getContextClassLoader();
+      Thread thread = Thread.currentThread();
+      ClassLoader original = thread.getContextClassLoader();
       thread.setContextClassLoader(withoutActuator);
       try {
-        var started =
+        Object started =
             withoutActuator
                 .loadClass(WithoutTheActuator.class.getName())
                 .getMethod("start")

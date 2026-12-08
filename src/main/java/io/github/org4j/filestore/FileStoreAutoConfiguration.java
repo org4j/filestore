@@ -32,7 +32,7 @@ public class FileStoreAutoConfiguration {
   @Bean(destroyMethod = "close")
   @ConditionalOnMissingBean
   S3Client s3Client(FileStoreProperties properties) {
-    var storage = properties.storage();
+    FileStoreProperties.Storage storage = properties.storage();
     return S3Client.builder()
         .endpointOverride(URI.create(storage.endpoint()))
         .region(Region.of(storage.region()))
@@ -57,7 +57,7 @@ public class FileStoreAutoConfiguration {
   @Bean
   @ConditionalOnMissingBean
   FileStore fileStore(S3Client s3, FileStoreProperties properties) {
-    var store = new FileStore(s3, properties);
+    FileStore store = new FileStore(s3, properties);
     store.checkBuckets();
     return store;
   }
