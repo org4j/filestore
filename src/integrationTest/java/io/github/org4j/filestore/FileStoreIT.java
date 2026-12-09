@@ -4,6 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.org4j.error.exception.GeneralException;
+import io.github.org4j.filestore.config.FileStoreAutoConfiguration;
+import io.github.org4j.filestore.config.FileStoreHealthIndicator;
+import io.github.org4j.filestore.enums.FileStoreExceptionStatus;
+import io.github.org4j.filestore.model.FileContent;
+import io.github.org4j.filestore.model.StoredFile;
+import io.github.org4j.filestore.model.StreamingFileContent;
+import io.github.org4j.filestore.property.FileStoreProperties;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.net.URI;
@@ -100,15 +107,14 @@ class FileStoreIT {
     byte[] pdf =
         "%PDF-1.4\n1 0 obj << >> endobj\ntrailer << >>\n%%EOF\n"
             .getBytes(StandardCharsets.US_ASCII);
-    FileStore.StoredFile stored =
-        files.store("partner-documents", file("../../Ustav.png", "image/png", pdf));
+    StoredFile stored = files.store("partner-documents", file("../../Ustav.png", "image/png", pdf));
     assertThat(stored.contentType())
         .as("from the bytes, not the name")
         .isEqualTo("application/pdf");
     assertThat(stored.fileName()).isEqualTo("Ustav.png");
     assertThat(stored.sha256()).hasSize(64);
 
-    FileStore.FileContent read = files.read("partner-documents", stored.id());
+    FileContent read = files.read("partner-documents", stored.id());
     assertThat(read.bytes()).isEqualTo(pdf);
     assertThat(read.file()).isEqualTo(stored);
 
@@ -120,7 +126,7 @@ class FileStoreIT {
   @Test
   void aNameInAnyAlphabetComesBackAsIs() {
     byte[] pdf = "%PDF-1.4\ntrailer << >>\n%%EOF\n".getBytes(StandardCharsets.US_ASCII);
-    FileStore.StoredFile stored =
+    StoredFile stored =
         files.store("partner-documents", file("Устав Oʻzbekiston.pdf", "application/pdf", pdf));
     assertThat(files.read("partner-documents", stored.id()).file().fileName())
         .isEqualTo("Устав Oʻzbekiston.pdf");
@@ -131,11 +137,10 @@ class FileStoreIT {
     byte[] pdf =
         "%PDF-1.4\n1 0 obj << >> endobj\ntrailer << >>\n%%EOF\n"
             .getBytes(StandardCharsets.US_ASCII);
-    FileStore.StoredFile stored =
+    StoredFile stored =
         files.store("partner-documents", file("Document.pdf", "application/pdf", pdf));
 
-    try (FileStore.StreamingFileContent streaming =
-        files.openStream("partner-documents", stored.id())) {
+    try (StreamingFileContent streaming = files.openStream("partner-documents", stored.id())) {
       assertThat(streaming.file().fileName()).isEqualTo("Document.pdf");
       assertThat(streaming.file().contentType()).isEqualTo("application/pdf");
       byte[] streamedBytes = streaming.stream().readAllBytes();
@@ -185,8 +190,7 @@ class FileStoreIT {
   @Test
   void aFileChangedBehindTheStoresBackIsCorrupt() {
     byte[] pdf = "%PDF-1.4\ntrailer << >>\n%%EOF\n".getBytes(StandardCharsets.US_ASCII);
-    FileStore.StoredFile stored =
-        files.store("partner-documents", file("Ustav.pdf", "application/pdf", pdf));
+    StoredFile stored = files.store("partner-documents", file("Ustav.pdf", "application/pdf", pdf));
     HeadObjectResponse original =
         s3.headObject(head -> head.bucket("partner-documents").key(stored.id().toString()));
     s3.putObject(

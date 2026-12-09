@@ -1,4 +1,4 @@
-package io.github.org4j.filestore;
+package io.github.org4j.filestore.enums;
 
 import io.github.org4j.error.exception.StatusThrowable;
 

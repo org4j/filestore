@@ -1,7 +1,9 @@
 package io.github.org4j.filestore;
 
+import io.github.org4j.filestore.constant.FileStoreConstants;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.Optional;
@@ -75,12 +77,14 @@ final class FileTypes {
     }
   }
 
-  private static boolean startsWith(byte[] bytes, byte[] prefix) {
+  private static boolean startsWith(byte[] bytes, String signature) {
+    byte[] prefix = signature.getBytes(StandardCharsets.ISO_8859_1);
     return bytes.length >= prefix.length
         && Arrays.equals(bytes, 0, prefix.length, prefix, 0, prefix.length);
   }
 
-  private static int indexOf(byte[] bytes, byte[] needle, int from) {
+  private static int indexOf(byte[] bytes, String signature, int from) {
+    byte[] needle = signature.getBytes(StandardCharsets.ISO_8859_1);
     for (int i = from; i <= bytes.length - needle.length; i++) {
       if (Arrays.equals(bytes, i, i + needle.length, needle, 0, needle.length)) {
         return i;

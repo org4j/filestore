@@ -1,5 +1,6 @@
 package io.github.org4j.filestore;
 
+import io.github.org4j.filestore.config.FileStoreAutoConfiguration;
 import java.lang.reflect.Proxy;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;

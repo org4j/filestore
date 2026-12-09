@@ -1,7 +1,13 @@
 package io.github.org4j.filestore;
 
 import io.github.org4j.error.exception.GeneralException;
-import io.github.org4j.filestore.FileStoreProperties.Bucket;
+import io.github.org4j.filestore.constant.FileStoreConstants;
+import io.github.org4j.filestore.enums.FileStoreExceptionStatus;
+import io.github.org4j.filestore.model.FileContent;
+import io.github.org4j.filestore.model.StoredFile;
+import io.github.org4j.filestore.model.StreamingFileContent;
+import io.github.org4j.filestore.property.FileStoreProperties;
+import io.github.org4j.filestore.property.FileStoreProperties.Bucket;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -18,8 +24,7 @@ import java.util.Map;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.function.Supplier;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.multipart.MultipartFile;
 import software.amazon.awssdk.core.ResponseInputStream;
@@ -27,13 +32,11 @@ import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.GetObjectResponse;
-import software.amazon.awssdk.services.s3.model.NoSuchBucketException;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 
+@Slf4j
 public class FileStore {
-
-  private static final Logger log = LoggerFactory.getLogger(FileStore.class);
 
   private final S3Client s3;
   private final FileStoreProperties properties;
@@ -41,64 +44,6 @@ public class FileStore {
   public FileStore(S3Client s3, FileStoreProperties properties) {
     this.s3 = s3;
     this.properties = properties;
-  }
-
-  public record StoredFile(
-      UUID id,
-      String bucket,
-      String fileName,
-      String contentType,
-      long size,
-      String sha256,
-      Instant uploadedAt) {}
-
-  public static final class FileContent {
-
-    private final StoredFile file;
-    private final byte[] bytes;
-
-    public FileContent(StoredFile file, byte[] bytes) {
-      this.file = file;
-      this.bytes = bytes;
-    }
-
-    public StoredFile file() {
-      return file;
-    }
-
-    public byte[] bytes() {
-      return bytes;
-    }
-  }
-
-  public record StreamingFileContent(StoredFile file, InputStream stream) implements AutoCloseable {
-
-    public void transferTo(OutputStream target) throws IOException {
-      stream.transferTo(target);
-    }
-
-    @Override
-    public void close() throws IOException {
-      stream.close();
-    }
-  }
-
-  void checkBuckets() {
-    for (String name : properties.buckets().keySet()) {
-      try {
-        s3.headBucket(head -> head.bucket(name));
-      } catch (NoSuchBucketException e) {
-        throw new IllegalStateException(FileStoreConstants.BUCKET_MISSING.formatted(name), e);
-      } catch (S3Exception e) {
-        String message =
-            e.statusCode() == HttpStatus.NOT_FOUND.value()
-                ? FileStoreConstants.BUCKET_MISSING
-                : FileStoreConstants.BUCKET_UNREADABLE;
-        throw new IllegalStateException(message.formatted(name), e);
-      } catch (SdkException e) {
-        throw new IllegalStateException(FileStoreConstants.BUCKET_UNCHECKED.formatted(name), e);
-      }
-    }
   }
 
   public StoredFile store(String bucket, MultipartFile file) {

@@ -9,6 +9,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.github.org4j.error.exception.GeneralException;
+import io.github.org4j.filestore.config.FileStoreAutoConfiguration;
+import io.github.org4j.filestore.enums.FileStoreExceptionStatus;
+import io.github.org4j.filestore.model.FileContent;
+import io.github.org4j.filestore.model.StoredFile;
+import io.github.org4j.filestore.model.StreamingFileContent;
+import io.github.org4j.filestore.property.FileStoreProperties;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -68,8 +74,7 @@ class FileStoreTest {
 
     @Test
     void aFileIsKeptUnderANewIdWithWhatItIsAsMetadata() {
-      FileStore.StoredFile stored =
-          files.store("partner-documents", upload("../../Ustav.png", PDF));
+      StoredFile stored = files.store("partner-documents", upload("../../Ustav.png", PDF));
 
       ArgumentCaptor<Consumer<PutObjectRequest.Builder>> put = ArgumentCaptor.captor();
       ArgumentCaptor<RequestBody> body = ArgumentCaptor.forClass(RequestBody.class);
@@ -99,8 +104,7 @@ class FileStoreTest {
 
     @Test
     void aNameInAnyAlphabetTravelsAsAsciiAndComesBackAsIs() {
-      FileStore.StoredFile stored =
-          files.store("partner-documents", upload("Устав Oʻzbekiston.pdf", PDF));
+      StoredFile stored = files.store("partner-documents", upload("Устав Oʻzbekiston.pdf", PDF));
       ArgumentCaptor<Consumer<PutObjectRequest.Builder>> put = ArgumentCaptor.captor();
       verify(s3).putObject(put.capture(), any(RequestBody.class));
       PutObjectRequest.Builder request = PutObjectRequest.builder();
@@ -165,11 +169,11 @@ class FileStoreTest {
     void aFileIsReadBackWithWhatItIs() {
       answer(PDF, metadata(PDF_SHA256));
       UUID id = UUID.randomUUID();
-      FileStore.FileContent read = files.read("partner-documents", id);
+      FileContent read = files.read("partner-documents", id);
       assertThat(read.bytes()).isEqualTo(PDF);
       assertThat(read.file())
           .isEqualTo(
-              new FileStore.StoredFile(
+              new StoredFile(
                   id,
                   "partner-documents",
                   "Doc.pdf",
@@ -182,7 +186,7 @@ class FileStoreTest {
     @Test
     void aFileIsStreamedAndItsChecksumCheckedAtTheEnd() throws IOException {
       answer(PDF, metadata(PDF_SHA256));
-      try (FileStore.StreamingFileContent streaming =
+      try (StreamingFileContent streaming =
           files.openStream("partner-documents", UUID.randomUUID())) {
         assertThat(streaming.file().fileName()).isEqualTo("Doc.pdf");
         assertThat(streaming.stream().readAllBytes()).isEqualTo(PDF);
@@ -210,7 +214,7 @@ class FileStoreTest {
       answer("%PDF-1.4 tampered".getBytes(StandardCharsets.US_ASCII), metadata(PDF_SHA256));
       assertFails(
           () -> {
-            try (FileStore.StreamingFileContent streaming =
+            try (StreamingFileContent streaming =
                 files.openStream("partner-documents", UUID.randomUUID())) {
               streaming.stream().readAllBytes();
             }

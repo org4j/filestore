@@ -1,10 +1,11 @@
-package io.github.org4j.filestore;
+package io.github.org4j.filestore.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import io.github.org4j.filestore.property.FileStoreProperties;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
