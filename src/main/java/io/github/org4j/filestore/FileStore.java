@@ -167,8 +167,7 @@ public class FileStore {
     try (StreamingFileContent streaming = openStream(bucket, fileId)) {
       return new FileContent(streaming.file(), streaming.stream().readAllBytes());
     } catch (IOException e) {
-      log.warn("File store unavailable: {}", e.getMessage(), e);
-      throw new GeneralException(FileStoreExceptionStatus.FILE_STORE_STORAGE_UNAVAILABLE);
+      throw new GeneralException(FileStoreExceptionStatus.FILE_STORE_STORAGE_UNAVAILABLE, e);
     }
   }
 
@@ -247,8 +246,7 @@ public class FileStore {
   }
 
   private static GeneralException unavailable(SdkException e) {
-    log.warn("File store unavailable: {}", e.getMessage(), e);
-    return new GeneralException(FileStoreExceptionStatus.FILE_STORE_STORAGE_UNAVAILABLE);
+    return new GeneralException(FileStoreExceptionStatus.FILE_STORE_STORAGE_UNAVAILABLE, e);
   }
 
   private static byte[] bytes(MultipartFile file) {

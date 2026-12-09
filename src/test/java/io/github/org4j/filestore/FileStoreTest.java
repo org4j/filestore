@@ -30,7 +30,9 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.util.unit.DataSize;
+import software.amazon.awssdk.awscore.exception.AwsErrorDetails;
 import software.amazon.awssdk.core.ResponseInputStream;
+import software.amazon.awssdk.core.exception.ApiCallTimeoutException;
 import software.amazon.awssdk.core.exception.SdkClientException;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
@@ -38,6 +40,7 @@ import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 import software.amazon.awssdk.services.s3.model.NoSuchBucketException;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.model.S3Exception;
 
 @ExtendWith(OutputCaptureExtension.class)
 @SuppressWarnings("unchecked")
@@ -272,13 +275,36 @@ class FileStoreTest {
     }
 
     @Test
-    void aStoreThatDoesntAnswerIsUnavailable(CapturedOutput output) {
-      when(s3.getObject(any(Consumer.class)))
-          .thenThrow(SdkClientException.create("connection refused"));
-      assertFails(
-          () -> files.read("partner-documents", UUID.randomUUID()),
-          FileStoreExceptionStatus.FILE_STORE_STORAGE_UNAVAILABLE);
-      assertThat(output).contains("File store unavailable: connection refused");
+    void aStoreThatTimesOutIsUnavailableWithTheTimeoutAsItsCause() {
+      ApiCallTimeoutException timeout = ApiCallTimeoutException.create(30_000);
+      when(s3.getObject(any(Consumer.class))).thenThrow(timeout);
+      assertThatThrownBy(() -> files.read("partner-documents", UUID.randomUUID()))
+          .isInstanceOfSatisfying(
+              GeneralException.class,
+              e -> {
+                assertThat(e.getStatus())
+                    .isEqualTo(FileStoreExceptionStatus.FILE_STORE_STORAGE_UNAVAILABLE);
+                assertThat(e.getCause()).isSameAs(timeout);
+              });
+    }
+
+    @Test
+    void aStoreThatDeniesAccessIsUnavailableWithTheDenialAsItsCause() {
+      S3Exception denied =
+          (S3Exception)
+              S3Exception.builder()
+                  .statusCode(403)
+                  .awsErrorDetails(AwsErrorDetails.builder().errorCode("AccessDenied").build())
+                  .build();
+      when(s3.getObject(any(Consumer.class))).thenThrow(denied);
+      assertThatThrownBy(() -> files.read("partner-documents", UUID.randomUUID()))
+          .isInstanceOfSatisfying(
+              GeneralException.class,
+              e -> {
+                assertThat(e.getStatus())
+                    .isEqualTo(FileStoreExceptionStatus.FILE_STORE_STORAGE_UNAVAILABLE);
+                assertThat(e.getCause()).isSameAs(denied);
+              });
     }
 
     @Test
