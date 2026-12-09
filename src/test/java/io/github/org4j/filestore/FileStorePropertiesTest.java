@@ -3,6 +3,7 @@ package io.github.org4j.filestore;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
+import io.github.org4j.filestore.config.FileStoreAutoConfiguration;
 import java.io.File;
 import java.net.MalformedURLException;
 import java.net.URL;

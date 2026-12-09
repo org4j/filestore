@@ -1,4 +1,3 @@
-# Errors of the file store: HTTP status, title and message in English, Russian and Uzbek.
 # {0}, {1}… are filled with the exception's parameters.
 org4j:
   error:
@@ -9,14 +8,14 @@ org4j:
         is-loggable: true
         message-en: "There is no bucket {0}."
         message-ru: "Хранилища {0} нет."
-        message-uz: "{0} ombori yoʻq."
+        message-uz: "{0} ombori yöq."
       FILE_STORE_FILE_EMPTY:
         http-code: 400
         title: file-store-file-empty
         is-loggable: false
         message-en: "The file is empty."
         message-ru: "Файл пустой."
-        message-uz: "Fayl boʻsh."
+        message-uz: "Fayl böş."
       FILE_STORE_FILE_TOO_LARGE:
         http-code: 413
         title: file-store-file-too-large
@@ -37,18 +36,18 @@ org4j:
         is-loggable: false
         message-en: "There is no file {0}."
         message-ru: "Файла {0} нет."
-        message-uz: "{0} fayli yoʻq."
+        message-uz: "{0} fayli yöq."
       FILE_STORE_STORAGE_UNAVAILABLE:
         http-code: 503
         title: file-store-storage-unavailable
         is-loggable: true
         message-en: "Files can't be stored or read right now. Try again in a minute."
         message-ru: "Сейчас нельзя сохранить или прочитать файл. Попробуйте через минуту."
-        message-uz: "Hozir faylni saqlab yoki oʻqib boʻlmaydi. Bir daqiqadan soʻng urinib koʻring."
+        message-uz: "Hozir faylni saqlab yoki öqib bölmaydi. Bir daqiqadan söng urinib köring."
       FILE_STORE_FILE_CORRUPT:
         http-code: 500
         title: file-store-file-corrupt
         is-loggable: true
         message-en: "The file {0} is damaged and can't be read."
         message-ru: "Файл {0} повреждён, его нельзя прочитать."
-        message-uz: "{0} fayli shikastlangan, uni oʻqib boʻlmaydi."
+        message-uz: "{0} fayli şikastlangan, uni öqib bölmaydi."

@@ -9,10 +9,17 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.github.org4j.error.exception.GeneralException;
+import io.github.org4j.filestore.config.FileStoreAutoConfiguration;
+import io.github.org4j.filestore.enums.FileStoreExceptionStatus;
+import io.github.org4j.filestore.model.FileContent;
+import io.github.org4j.filestore.model.StoredFile;
+import io.github.org4j.filestore.model.StreamingFileContent;
+import io.github.org4j.filestore.property.FileStoreProperties;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -29,7 +36,9 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.util.unit.DataSize;
+import software.amazon.awssdk.awscore.exception.AwsErrorDetails;
 import software.amazon.awssdk.core.ResponseInputStream;
+import software.amazon.awssdk.core.exception.ApiCallTimeoutException;
 import software.amazon.awssdk.core.exception.SdkClientException;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
@@ -37,6 +46,7 @@ import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 import software.amazon.awssdk.services.s3.model.NoSuchBucketException;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.model.S3Exception;
 
 @ExtendWith(OutputCaptureExtension.class)
 @SuppressWarnings("unchecked")
@@ -64,8 +74,7 @@ class FileStoreTest {
 
     @Test
     void aFileIsKeptUnderANewIdWithWhatItIsAsMetadata() {
-      FileStore.StoredFile stored =
-          files.store("partner-documents", upload("../../Ustav.png", PDF));
+      StoredFile stored = files.store("partner-documents", upload("../../Ustav.png", PDF));
 
       ArgumentCaptor<Consumer<PutObjectRequest.Builder>> put = ArgumentCaptor.captor();
       ArgumentCaptor<RequestBody> body = ArgumentCaptor.forClass(RequestBody.class);
@@ -95,8 +104,7 @@ class FileStoreTest {
 
     @Test
     void aNameInAnyAlphabetTravelsAsAsciiAndComesBackAsIs() {
-      FileStore.StoredFile stored =
-          files.store("partner-documents", upload("Устав Oʻzbekiston.pdf", PDF));
+      StoredFile stored = files.store("partner-documents", upload("Устав Oʻzbekiston.pdf", PDF));
       ArgumentCaptor<Consumer<PutObjectRequest.Builder>> put = ArgumentCaptor.captor();
       verify(s3).putObject(put.capture(), any(RequestBody.class));
       PutObjectRequest.Builder request = PutObjectRequest.builder();
@@ -161,24 +169,24 @@ class FileStoreTest {
     void aFileIsReadBackWithWhatItIs() {
       answer(PDF, metadata(PDF_SHA256));
       UUID id = UUID.randomUUID();
-      FileStore.FileContent read = files.read("partner-documents", id);
+      FileContent read = files.read("partner-documents", id);
       assertThat(read.bytes()).isEqualTo(PDF);
       assertThat(read.file())
           .isEqualTo(
-              new FileStore.StoredFile(
+              new StoredFile(
                   id,
                   "partner-documents",
                   "Doc.pdf",
                   PDF_TYPE,
                   PDF.length,
                   PDF_SHA256,
-                  java.time.Instant.parse("2026-10-21T00:00:00Z")));
+                  Instant.parse("2026-10-21T00:00:00Z")));
     }
 
     @Test
     void aFileIsStreamedAndItsChecksumCheckedAtTheEnd() throws IOException {
       answer(PDF, metadata(PDF_SHA256));
-      try (FileStore.StreamingFileContent streaming =
+      try (StreamingFileContent streaming =
           files.openStream("partner-documents", UUID.randomUUID())) {
         assertThat(streaming.file().fileName()).isEqualTo("Doc.pdf");
         assertThat(streaming.stream().readAllBytes()).isEqualTo(PDF);
@@ -206,7 +214,7 @@ class FileStoreTest {
       answer("%PDF-1.4 tampered".getBytes(StandardCharsets.US_ASCII), metadata(PDF_SHA256));
       assertFails(
           () -> {
-            try (FileStore.StreamingFileContent streaming =
+            try (StreamingFileContent streaming =
                 files.openStream("partner-documents", UUID.randomUUID())) {
               streaming.stream().readAllBytes();
             }
@@ -271,13 +279,36 @@ class FileStoreTest {
     }
 
     @Test
-    void aStoreThatDoesntAnswerIsUnavailable(CapturedOutput output) {
-      when(s3.getObject(any(Consumer.class)))
-          .thenThrow(SdkClientException.create("connection refused"));
-      assertFails(
-          () -> files.read("partner-documents", UUID.randomUUID()),
-          FileStoreExceptionStatus.FILE_STORE_STORAGE_UNAVAILABLE);
-      assertThat(output).contains("File store unavailable: connection refused");
+    void aStoreThatTimesOutIsUnavailableWithTheTimeoutAsItsCause() {
+      ApiCallTimeoutException timeout = ApiCallTimeoutException.create(30_000);
+      when(s3.getObject(any(Consumer.class))).thenThrow(timeout);
+      assertThatThrownBy(() -> files.read("partner-documents", UUID.randomUUID()))
+          .isInstanceOfSatisfying(
+              GeneralException.class,
+              e -> {
+                assertThat(e.getStatus())
+                    .isEqualTo(FileStoreExceptionStatus.FILE_STORE_STORAGE_UNAVAILABLE);
+                assertThat(e.getCause()).isSameAs(timeout);
+              });
+    }
+
+    @Test
+    void aStoreThatDeniesAccessIsUnavailableWithTheDenialAsItsCause() {
+      S3Exception denied =
+          (S3Exception)
+              S3Exception.builder()
+                  .statusCode(403)
+                  .awsErrorDetails(AwsErrorDetails.builder().errorCode("AccessDenied").build())
+                  .build();
+      when(s3.getObject(any(Consumer.class))).thenThrow(denied);
+      assertThatThrownBy(() -> files.read("partner-documents", UUID.randomUUID()))
+          .isInstanceOfSatisfying(
+              GeneralException.class,
+              e -> {
+                assertThat(e.getStatus())
+                    .isEqualTo(FileStoreExceptionStatus.FILE_STORE_STORAGE_UNAVAILABLE);
+                assertThat(e.getCause()).isSameAs(denied);
+              });
     }
 
     @Test

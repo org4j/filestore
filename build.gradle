@@ -1,5 +1,3 @@
-// Files for any module, in buckets of an S3-compatible store (SeaweedFS locally, any S3 elsewhere).
-// A module keeps only the file's id; what the file is travels with the object as its metadata.
 plugins {
     alias(libs.plugins.conventions.library)
     alias(libs.plugins.conventions.integration.test)
@@ -12,7 +10,7 @@ dependencies {
     api libs.spring.web
     api libs.error
     implementation libs.spring.boot.autoconfigure
-    implementation libs.starter.validation // the properties are checked at startup
+    implementation libs.starter.validation
     implementation libs.aws.s3
     compileOnly libs.spring.boot.health // the health indicator, when the app has the actuator
 

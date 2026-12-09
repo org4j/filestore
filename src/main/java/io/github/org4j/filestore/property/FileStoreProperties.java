@@ -1,5 +1,6 @@
-package io.github.org4j.filestore;
+package io.github.org4j.filestore.property;
 
+import io.github.org4j.filestore.constant.FileStoreConstants;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
@@ -53,7 +54,6 @@ public record FileStoreProperties(
       @DefaultValue(FileStoreConstants.DEFAULT_API_CALL_ATTEMPT_TIMEOUT)
           Duration apiCallAttemptTimeout) {
 
-    /** How the app signs in to the store. */
     public enum Credentials {
       KEYS,
       DEFAULT_CHAIN

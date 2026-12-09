@@ -1,1 +1,1 @@
-io.github.org4j.filestore.FileStoreAutoConfiguration
+io.github.org4j.filestore.config.FileStoreAutoConfiguration

@@ -2,11 +2,13 @@ package io.github.org4j.filestore;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.sun.management.ThreadMXBean;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.lang.management.ManagementFactory;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.zip.CRC32;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
@@ -25,7 +27,7 @@ class FileTypesTest {
   @Test
   void aFakeOrHalfFileHasNoType() throws Exception {
     byte[] png = image("png");
-    byte[] truncated = java.util.Arrays.copyOf(png, 20);
+    byte[] truncated = Arrays.copyOf(png, 20);
     assertThat(FileTypes.detect(truncated)).as("PNG signature, not a PNG").isEmpty();
     assertThat(FileTypes.detect("%PDF-1.7 no end".getBytes(StandardCharsets.US_ASCII))).isEmpty();
     ByteArrayOutputStream polyglot = new ByteArrayOutputStream();
@@ -80,8 +82,7 @@ class FileTypesTest {
   }
 
   private static long allocatedWhile(Runnable work) {
-    com.sun.management.ThreadMXBean threads =
-        (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
+    ThreadMXBean threads = (ThreadMXBean) ManagementFactory.getThreadMXBean();
     long before = threads.getCurrentThreadAllocatedBytes();
     work.run();
     return threads.getCurrentThreadAllocatedBytes() - before;

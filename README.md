@@ -9,10 +9,10 @@ implementation libs.filestore
 ```
 
 ```java
-var stored = files.store("partner-documents", multipartFile);
-var content = files.read("partner-documents", stored.id()); // small files, whole
+StoredFile stored = files.store("partner-documents", multipartFile);
+FileContent content = files.read("partner-documents", stored.id()); // small files, whole
 
-try (var streaming = files.openStream("partner-documents", stored.id())) {
+try (StreamingFileContent streaming = files.openStream("partner-documents", stored.id())) {
     streaming.transferTo(response.getOutputStream()); // large files, never whole in memory
 }
 files.transferTo("partner-documents", stored.id(), response.getOutputStream()); // the same, shorter

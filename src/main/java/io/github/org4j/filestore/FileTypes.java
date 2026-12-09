@@ -1,7 +1,9 @@
 package io.github.org4j.filestore;
 
+import io.github.org4j.filestore.constant.FileStoreConstants;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.Optional;
@@ -10,8 +12,8 @@ import javax.imageio.ImageReadParam;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.MemoryCacheImageInputStream;
 import org.jspecify.annotations.Nullable;
+import org.springframework.http.MediaType;
 
-/** What a file is, read from its bytes, and a name safe to keep and hand back. */
 final class FileTypes {
 
   private FileTypes() {}
@@ -22,19 +24,19 @@ final class FileTypes {
     }
     if (startsWith(bytes, FileStoreConstants.PDF_SIGNATURE)) {
       int end = indexOf(bytes, FileStoreConstants.PDF_END, Math.max(0, bytes.length - 1024));
-      return end >= 0 ? Optional.of(FileStoreConstants.PDF) : Optional.empty();
+      return end >= 0 ? Optional.of(MediaType.APPLICATION_PDF_VALUE) : Optional.empty();
     }
     if (startsWith(bytes, FileStoreConstants.PNG_SIGNATURE) && decodes(bytes)) {
-      return Optional.of(FileStoreConstants.PNG);
+      return Optional.of(MediaType.IMAGE_PNG_VALUE);
     }
     if (startsWith(bytes, FileStoreConstants.JPEG_SIGNATURE) && decodes(bytes)) {
-      return Optional.of(FileStoreConstants.JPEG);
+      return Optional.of(MediaType.IMAGE_JPEG_VALUE);
     }
     return Optional.empty();
   }
 
   static String safeName(@Nullable String original) {
-    java.lang.String name = original == null ? "" : original;
+    String name = original == null ? "" : original;
     name = name.substring(Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\')) + 1);
     name = FileStoreConstants.UNSAFE_NAME_CHARACTERS.matcher(name).replaceAll("_").strip();
     if (name.isEmpty()) {
@@ -75,12 +77,14 @@ final class FileTypes {
     }
   }
 
-  private static boolean startsWith(byte[] bytes, byte[] prefix) {
+  private static boolean startsWith(byte[] bytes, String signature) {
+    byte[] prefix = signature.getBytes(StandardCharsets.ISO_8859_1);
     return bytes.length >= prefix.length
         && Arrays.equals(bytes, 0, prefix.length, prefix, 0, prefix.length);
   }
 
-  private static int indexOf(byte[] bytes, byte[] needle, int from) {
+  private static int indexOf(byte[] bytes, String signature, int from) {
+    byte[] needle = signature.getBytes(StandardCharsets.ISO_8859_1);
     for (int i = from; i <= bytes.length - needle.length; i++) {
       if (Arrays.equals(bytes, i, i + needle.length, needle, 0, needle.length)) {
         return i;
