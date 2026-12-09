@@ -19,11 +19,6 @@ import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.S3Configuration;
 
-/**
- * {@link FileStore} and its {@link S3Client} once {@code org4j.filestore.storage.endpoint} is set,
- * and with the actuator the buckets' health indicator, {@code fileStore}. Startup fails if a
- * configured bucket is missing from the store.
- */
 @AutoConfiguration
 @ConditionalOnProperty(prefix = FileStoreConstants.PROPERTIES_PREFIX, name = "storage.endpoint")
 @EnableConfigurationProperties(FileStoreProperties.class)

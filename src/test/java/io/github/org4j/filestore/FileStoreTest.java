@@ -13,6 +13,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -172,7 +173,7 @@ class FileStoreTest {
                   PDF_TYPE,
                   PDF.length,
                   PDF_SHA256,
-                  java.time.Instant.parse("2026-10-21T00:00:00Z")));
+                  Instant.parse("2026-10-21T00:00:00Z")));
     }
 
     @Test

@@ -27,7 +27,6 @@ public final class WithoutTheActuator {
 
   private WithoutTheActuator() {}
 
-  /** Starts the app and names its {@link FileStore} beans. */
   public static String start() {
     try (ConfigurableApplicationContext context =
         new SpringApplicationBuilder(App.class)

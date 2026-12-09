@@ -1,6 +1,7 @@
 package io.github.org4j.filestore;
 
 import java.util.LinkedHashMap;
+import java.util.Map;
 import org.springframework.boot.health.contributor.Health;
 import org.springframework.boot.health.contributor.HealthIndicator;
 import software.amazon.awssdk.awscore.exception.AwsServiceException;
@@ -19,7 +20,7 @@ class FileStoreHealthIndicator implements HealthIndicator {
 
   @Override
   public Health health() {
-    LinkedHashMap<String, String> failed = new LinkedHashMap<String, String>();
+    Map<String, String> failed = new LinkedHashMap<>();
     for (String name : properties.buckets().keySet()) {
       try {
         s3.headBucket(

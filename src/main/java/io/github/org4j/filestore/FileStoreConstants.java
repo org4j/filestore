@@ -4,19 +4,13 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.regex.Pattern;
 
-/** The properties' prefix. */
 public final class FileStoreConstants {
 
-  /** Every property of this library starts with it. */
   public static final String PROPERTIES_PREFIX = "org4j.filestore";
 
   static final String FILE_NAME_METADATA = "file-name";
   static final String SHA256_METADATA = "sha256";
   static final String UPLOADED_AT_METADATA = "uploaded-at";
-
-  static final String PDF = "application/pdf";
-  static final String PNG = "image/png";
-  static final String JPEG = "image/jpeg";
 
   static final byte[] PDF_SIGNATURE = "%PDF-".getBytes(StandardCharsets.US_ASCII);
   static final byte[] PDF_END = "%%EOF".getBytes(StandardCharsets.US_ASCII);
@@ -31,11 +25,6 @@ public final class FileStoreConstants {
   static final int MAX_NAME_LENGTH = 200;
   static final String DEFAULT_NAME = "file";
 
-  static final String LOG_STORED = "Stored {} in {} | {} bytes, {}";
-  static final String LOG_CORRUPT = "File {} in {} doesn't match its checksum or metadata";
-  static final String LOG_UNAVAILABLE = "File store unavailable: {}";
-  static final String LOG_NOT_CLOSED = "File {} in {} was not closed";
-  static final String LOG_NOT_DELETED = "File {} in {} was not deleted: {}";
   static final String BUCKET_UNCHECKED =
       "Bucket %s can't be checked: the file store doesn't answer (org4j.filestore.storage.endpoint)";
   static final String BUCKET_MISSING =

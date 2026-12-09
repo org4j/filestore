@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import io.github.org4j.error.exception.GeneralException;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ResourceBundle;
@@ -204,7 +205,7 @@ class FileStoreIT {
     assertThat(fileStoreHealthIndicator.health().getStatus()).isEqualTo(Status.UP);
     try (S3Client wrong =
         S3Client.builder()
-            .endpointOverride(java.net.URI.create(endpoint()))
+            .endpointOverride(URI.create(endpoint()))
             .region(Region.US_EAST_1)
             .forcePathStyle(true)
             .credentialsProvider(

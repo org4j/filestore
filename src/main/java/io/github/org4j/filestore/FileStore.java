@@ -20,6 +20,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.multipart.MultipartFile;
 import software.amazon.awssdk.core.ResponseInputStream;
 import software.amazon.awssdk.core.exception.SdkException;
@@ -30,12 +31,6 @@ import software.amazon.awssdk.services.s3.model.NoSuchBucketException;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 
-/**
- * Files in the configured buckets of an S3-compatible store. A file is kept under a random id; its
- * name, type, checksum and upload time travel with it as the object's metadata.
- *
- * <p>Every failure is a {@link GeneralException} with a {@link FileStoreExceptionStatus}.
- */
 public class FileStore {
 
   private static final Logger log = LoggerFactory.getLogger(FileStore.class);
@@ -48,14 +43,6 @@ public class FileStore {
     this.properties = properties;
   }
 
-  /**
-   * What the store knows of a file.
-   *
-   * @param id the id the store gave it; the only thing a module keeps
-   * @param fileName the uploaded name, its directories dropped and its unsafe characters replaced
-   * @param contentType read from the file's bytes, never from the upload's claim
-   * @param sha256 hex, checked again whenever the file is read
-   */
   public record StoredFile(
       UUID id,
       String bucket,
@@ -65,7 +52,6 @@ public class FileStore {
       String sha256,
       Instant uploadedAt) {}
 
-  /** A file read whole, its checksum checked. */
   public static final class FileContent {
 
     private final StoredFile file;
@@ -85,10 +71,6 @@ public class FileStore {
     }
   }
 
-  /**
-   * A file being read. Reading its stream to the end checks the checksum: the last read throws
-   * {@code FILE_STORE_FILE_CORRUPT} if the bytes changed.
-   */
   public record StreamingFileContent(StoredFile file, InputStream stream) implements AutoCloseable {
 
     public void transferTo(OutputStream target) throws IOException {
@@ -109,7 +91,7 @@ public class FileStore {
         throw new IllegalStateException(FileStoreConstants.BUCKET_MISSING.formatted(name), e);
       } catch (S3Exception e) {
         String message =
-            e.statusCode() == 404
+            e.statusCode() == HttpStatus.NOT_FOUND.value()
                 ? FileStoreConstants.BUCKET_MISSING
                 : FileStoreConstants.BUCKET_UNREADABLE;
         throw new IllegalStateException(message.formatted(name), e);
@@ -119,11 +101,6 @@ public class FileStore {
     }
   }
 
-  /**
-   * Stores an upload if its bytes are one of the bucket's types and it isn't too large.
-   *
-   * @param bucket a configured bucket's name
-   */
   public StoredFile store(String bucket, MultipartFile file) {
     Bucket rules = bucket(bucket);
     if (file.isEmpty()) {
@@ -153,8 +130,7 @@ public class FileStore {
             Instant.now());
     Map<String, String> metadata =
         Map.of(
-            // Metadata travels as HTTP headers, which must be ASCII: S3 refuses the signature
-            // otherwise.
+            // Metadata travels as HTTP headers, so it must be ASCII or S3 refuses the signature.
             FileStoreConstants.FILE_NAME_METADATA,
                 URLEncoder.encode(stored.fileName(), StandardCharsets.UTF_8),
             FileStoreConstants.SHA256_METADATA, stored.sha256(),
@@ -168,16 +144,10 @@ public class FileStore {
                         .contentType(type)
                         .metadata(metadata),
                 RequestBody.fromBytes(bytes)));
-    log.info(FileStoreConstants.LOG_STORED, stored.id(), bucket, bytes.length, type);
+    log.info("Stored {} in {} | {} bytes, {}", stored.id(), bucket, bytes.length, type);
     return stored;
   }
 
-  /**
-   * Opens a file without reading it into memory; the caller closes it.
-   *
-   * @throws GeneralException {@code FILE_STORE_FILE_NOT_FOUND}, or {@code FILE_STORE_FILE_CORRUPT}
-   *     if the object lacks the store's metadata
-   */
   public StreamingFileContent openStream(String bucket, UUID fileId) {
     bucket(bucket);
     ResponseInputStream<GetObjectResponse> object =
@@ -187,33 +157,27 @@ public class FileStore {
         stored, new VerifyingInputStream(object, stored.sha256(), fileId, bucket));
   }
 
-  /** Copies a file to {@code target} without reading it into memory, its checksum checked. */
   public void transferTo(String bucket, UUID fileId, OutputStream target) throws IOException {
     try (StreamingFileContent streaming = openStream(bucket, fileId)) {
       streaming.transferTo(target);
     }
   }
 
-  /** Reads a file whole; for small files, {@link #openStream} for large ones. */
   public FileContent read(String bucket, UUID fileId) {
     try (StreamingFileContent streaming = openStream(bucket, fileId)) {
       return new FileContent(streaming.file(), streaming.stream().readAllBytes());
     } catch (IOException e) {
-      log.warn(FileStoreConstants.LOG_UNAVAILABLE, e.getMessage(), e);
+      log.warn("File store unavailable: {}", e.getMessage(), e);
       throw new GeneralException(FileStoreExceptionStatus.FILE_STORE_STORAGE_UNAVAILABLE);
     }
   }
 
-  /**
-   * Deletes a file; a file already gone counts as deleted. A store that doesn't answer is logged,
-   * not thrown: the caller's own deletion goes on, and the file stays behind.
-   */
   public void delete(String bucket, UUID fileId) {
     bucket(bucket);
     try {
       s3.deleteObject(delete -> delete.bucket(bucket).key(fileId.toString()));
     } catch (SdkException e) {
-      log.warn(FileStoreConstants.LOG_NOT_DELETED, fileId, bucket, e.getMessage());
+      log.warn("File {} in {} was not deleted: {}", fileId, bucket, e.getMessage());
     }
   }
 
@@ -253,9 +217,9 @@ public class FileStore {
     try {
       object.close();
     } catch (IOException e) {
-      log.debug(FileStoreConstants.LOG_NOT_CLOSED, fileId, bucket, e);
+      log.debug("File {} in {} was not closed", fileId, bucket, e);
     }
-    log.error(FileStoreConstants.LOG_CORRUPT, fileId, bucket);
+    log.error("File {} in {} doesn't match its checksum or metadata", fileId, bucket);
     return new GeneralException(FileStoreExceptionStatus.FILE_STORE_FILE_CORRUPT, fileId);
   }
 
@@ -273,7 +237,7 @@ public class FileStore {
     } catch (NoSuchKeyException e) {
       throw new GeneralException(FileStoreExceptionStatus.FILE_STORE_FILE_NOT_FOUND, fileId);
     } catch (S3Exception e) {
-      if (e.statusCode() == 404) {
+      if (e.statusCode() == HttpStatus.NOT_FOUND.value()) {
         throw new GeneralException(FileStoreExceptionStatus.FILE_STORE_FILE_NOT_FOUND, fileId);
       }
       throw unavailable(e);
@@ -283,7 +247,7 @@ public class FileStore {
   }
 
   private static GeneralException unavailable(SdkException e) {
-    log.warn(FileStoreConstants.LOG_UNAVAILABLE, e.getMessage(), e);
+    log.warn("File store unavailable: {}", e.getMessage(), e);
     return new GeneralException(FileStoreExceptionStatus.FILE_STORE_STORAGE_UNAVAILABLE);
   }
 
@@ -350,7 +314,7 @@ public class FileStore {
       }
       verified = true;
       if (!HexFormat.of().formatHex(digest.digest()).equals(expected)) {
-        log.error(FileStoreConstants.LOG_CORRUPT, fileId, bucket);
+        log.error("File {} in {} doesn't match its checksum", fileId, bucket);
         throw new GeneralException(FileStoreExceptionStatus.FILE_STORE_FILE_CORRUPT, fileId);
       }
     }

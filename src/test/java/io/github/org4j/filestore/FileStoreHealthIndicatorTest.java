@@ -31,7 +31,6 @@ class FileStoreHealthIndicatorTest {
                       Set.of("application/pdf"), DataSize.ofMegabytes(1)))));
 
   @Test
-  @SuppressWarnings("unchecked")
   void upWhenEveryBucketAnswers() {
     assertThat(indicator.health().getStatus()).isEqualTo(Status.UP);
   }
