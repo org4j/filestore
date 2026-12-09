@@ -1,8 +1,8 @@
 # filestore
 
-Files for any module, in buckets of an S3-compatible store (SeaweedFS locally, any S3 elsewhere).
-A module keeps only a file's id; what the file is travels with the object as its metadata. The
-buckets are infrastructure's: the app only checks at startup that each one exists.
+Files in buckets of an S3-compatible store. A module keeps only a file's id; its name, type and
+checksum are stored with the file. Infrastructure creates the buckets; the app checks at startup
+that each one exists.
 
 ```groovy
 implementation libs.filestore
@@ -50,7 +50,7 @@ its checksum: whole at once for `read`, at the end of the stream for `openStream
 | `org4j.filestore.storage.credentials` | `keys` | `keys`: the access and secret key, both required; `default-chain`: AWS's default credentials chain (an instance or container role), only when chosen |
 | `org4j.filestore.storage.access-key` | none | the app's access key |
 | `org4j.filestore.storage.secret-key` | none | its secret key, from Vault |
-| `org4j.filestore.storage.path-style` | `false` | the bucket in the path, as SeaweedFS and MinIO want |
+| `org4j.filestore.storage.path-style` | `false` | the bucket in the URL's path instead of its host name; most self-hosted stores need it |
 | `org4j.filestore.storage.api-call-timeout` | `30s` | one call, retries included |
 | `org4j.filestore.storage.api-call-attempt-timeout` | `10s` | one attempt of a call |
 | `org4j.filestore.buckets.<name>.allowed-types` | none, required | the types above the bucket takes |

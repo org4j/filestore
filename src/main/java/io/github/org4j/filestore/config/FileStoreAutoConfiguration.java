@@ -44,7 +44,7 @@ public class FileStoreAutoConfiguration {
                 timeouts
                     .apiCallTimeout(storage.apiCallTimeout())
                     .apiCallAttemptTimeout(storage.apiCallAttemptTimeout()))
-        // S3-compatible stores (SeaweedFS, MinIO) read plain uploads best: no aws-chunked framing,
+        // Self-hosted S3-compatible stores read plain uploads best: no aws-chunked framing,
         // checksums only where the API requires them.
         .requestChecksumCalculation(RequestChecksumCalculation.WHEN_REQUIRED)
         .responseChecksumValidation(ResponseChecksumValidation.WHEN_REQUIRED)
